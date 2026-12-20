@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BLOCKFORGE Carbon Red</title>
+<style>
+body{background:#090a0d;color:white;font-family:Arial;text-align:center;padding:15px}
+h1{letter-spacing:4px}h1 span{color:#ed203e}
+#stats{color:#ff4058;margin:20px}
+#board{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;width:min(92vw,400px);aspect-ratio:1;margin:auto;background:#20232a;padding:6px;border-radius:12px}
+.cell{background:#0b0d11;border:1px solid #30343c;border-radius:4px}
+.filled{background:repeating-linear-gradient(135deg,#333 0 3px,#17191e 3px 6px);border:1px solid #e52b45;box-shadow:inset 0 0 6px #000}
+#pieces{display:flex;justify-content:space-around;margin:25px auto;max-width:420px}
+.piece{display:grid;gap:3px;touch-action:none;padding:8px}
+.mini{width:20px;height:20px;background:repeating-linear-gradient(135deg,#333 0 3px,#17191e 3px 6px);border:1px solid #e52b45;border-radius:3px}
+button{background:#bd1833;color:white;border:0;padding:14px 25px;border-radius:9px;font-weight:bold}
+#msg{min-height:30px;color:#ff5265}
+</style>
+</head>
+<body>
+<h1>BLOCK<span>FORGE</span></h1>
+<p>CARBON RED EDITION</p>
+<div id="stats">Punkte: <b id="score">0</b> | Reihen: <b id="lines">0</b></div>
+<div id="board"></div>
+<div id="pieces"></div>
+<p id="msg">Ziehe deine Steine auf das Spielfeld!</p>
+<button onclick="restart()">NEUES SPIEL</button>
+<script>
+const shapes=[
+[[0,0]],[[0,0],[1,0]],[[0,0],[1,0],[2,0]],
+[[0,0],[0,1],[1,0],[1,1]],
+[[0,0],[0,1],[0,2]],[[0,0],[1,0],[2,0],[1,1]],
+[[0,0],[1,0],[2,0],[3,0]],
+[[0,0],[1,0],[1,1],[2,1]],
+[[0,0],[0,1],[1,1]]
+];
+let board,score,lines,pieces,drag=null;
+const el=id=>document.getElementById(id);
+function restart(){
+ board=Array.from({length:8},()=>Array(8).fill(0));
+ score=0;lines=0;newPieces();draw();
+ el('msg').textContent='Ziehe einen Stein auf das Raster!';
+}
+function newPieces(){pieces=Array.from({length:3},()=>shapes[Math.floor(Math.random()*shapes.length)]);}
+function draw(){
+ el('board').innerHTML='';
+ board.forEach(row=>row.forEach(v=>{
+ let d=document.createElement('div');d.className='cell'+(v?' filled':'');el('board').appendChild(d);
+ }));
+ el('score').textContent=score;el('lines').textContent=lines;
+ el('pieces').innerHTML='';
+ pieces.forEach((s,i)=>{
+ let w=Math.max(...s.map(p=>p[0]))+1,h=Math.max(...s.map(p=>p[1]))+1;
+ let p=document.createElement('div');p.className='piece';
+ p.style.gridTemplateColumns=`repeat(${w},20px)`;
+ p.style.gridTemplateRows=`repeat(${h},20px)`;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ let m=document.createElement('div');
+ if(s.some(a=>a[0]===x&&a[1]===y))m.className='mini';
+ p.appendChild(m);
+ }
+ p.addEventListener('pointerdown',e=>start(e,i));
+ el('pieces').appendChild(p);
+ });
+}
+function start(e,i){
+ if(!pieces[i])return;
+ e.preventDefault();drag={i,s:pieces[i]};
+ window.addEventListener('pointerup',stop,{once:true});
+}
+function stop(e){
+ if(!drag)return;
+ let rect=el('board').getBoundingClientRect();
+ let w=Math.max(...drag.s.map(p=>p[0]))+1;
+ let h=Math.max(...drag.s.map(p=>p[1]))+1;
+ let c=Math.floor((e.clientX-rect.left)/(rect.width/8))-Math.floor(w/2);
+ let r=Math.floor((e.clientY-rect.top)/(rect.height/8))-Math.floor(h/2);
+ if(place(drag.s,r,c)){
+ pieces[drag.i]=null;
+ el('msg').textContent='Stein platziert!';
+ if(pieces.every(p=>!p))newPieces();
+ }else el('msg').textContent='Dort passt der Stein nicht!';
+ drag=null;draw();
+}
+function place(s,r,c){
+ for(let [x,y] of s)if(r+y<0||r+y>7||c+x<0||c+x>7||board[r+y][c+x])return false;
+ for(let [x,y] of s)board[r+y][c+x]=1;
+ score+=s.length;
+ let rows=[],cols=[];
+ for(let y=0;y<8;y++)if(board[y].every(Boolean))rows.push(y);
+ for(let x=0;x<8;x++)if(board.every(row=>row[x]))cols.push(x);
+ rows.forEach(y=>board[y].fill(0));
+ cols.forEach(x=>board.forEach(row=>row[x]=0));
+ let n=rows.length+cols.length;lines+=n;score+=n*n*10;
+ return true;
+}
+restart();
+</script>
+</body>
+</html>
